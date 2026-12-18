@@ -45,6 +45,7 @@
 | D-16 | — | `docs/` (solo retos, entrega, INSTALL, incidentes), `package.json` (`jest.projects` solo «contrato») | Falta de documentación y de red de seguridad | No hay ningún ADR ni documento de arquitectura, ni pruebas unitarias, ni lint, ni CI, ni una regla que impida ciclos. | Revisión de `docs/` y `package.json`. Las 39 pruebas de contrato pasan con el 18 % fijo (`test/contrato.spec.ts:303-310` solo comprueba que comisión + aPagar ≈ ventas). | Equipo: cada decisión se redescubre leyendo código; la deuda crece en silencio. |
 | D-17 | — | `src/auth/auth.controller.ts:6` (importado por 7 archivos), `src/reportes/reportes.controller.ts:3` | Acoplamiento a detalles; estado global compartido | Siete controladores importan el `Map` `SESIONES` desde otro controlador, y reportes importa `pedidos.service` solo para leer una constante. | Búsqueda de imports de `auth.controller`: 7 archivos. | Equipo: cambios en cascada; no se puede separar auth ni reportes en su propio módulo. |
 
+---
 
 ## 2. Relación incidentes → causas
 
@@ -57,14 +58,13 @@
 | INC-13 | D-04, D-15 | 1) Reiniciar datos. 2) Valeria pide (Bs 55,25) y queda APROBADO con REP-1 asignado. 3) `POST /api/pedidos/<id>/cancelar` → 201 CANCELADO. 4) `pagos.json` sigue APROBADO; la pasarela no tiene ruta de reembolso (`/reembolsos`, `/cobros/<id>/reembolso`, `/devoluciones` → 404); REP-1 sigue OCUPADO. 5) Un pedido posterior de Jorge se cobra (Bs 46,75) con `repartidorId: null`. |
 | INC-16 | D-09, D-10 | 1) En una copia del proyecto, ordenar alfabéticamente los imports de `src/app.module.ts` (PagosService queda antes que pedidos). 2) `pnpm build` compila. 3) `node dist/main.js` → `UndefinedDependencyException: Nest can't resolve dependencies of the PedidosService (?)`, precedido de «This may be due to a circular import». El grafo de imports tiene un solo ciclo: `pedidos.service.ts:11` ↔ `pagos.service.ts:2`. |
 
+---
 
 ## 3. Propuesta
 
 ### 3.1 Decisiones implícitas
 
 <!-- Responsable: Carlos -->
-
-![Diagrama](./assets/ComidaYa.png)
 
 | Qué se decidió sin escribirlo | Dónde se ve | Consecuencia hoy |
 |---|---|---|
