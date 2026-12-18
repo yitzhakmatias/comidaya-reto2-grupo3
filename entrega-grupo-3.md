@@ -132,6 +132,38 @@
 
 <!-- Responsable: Antonio -->
 
+**Cómo la ordenamos.** A cada deuda le damos un **interés** de 1 a 5 (cuánto cuesta cada semana que no se paga) y un **esfuerzo** S, M o L. S es hasta 2 días de una persona, M hasta una semana y L de 2 a 3 semanas. El puntaje es interés ÷ esfuerzo, contando S = 1, M = 2 y L = 3. El interés y el esfuerzo son estimaciones del grupo; los hechos que los sostienen están en la sección 1.
+
+| # | Deuda | Descripción | Evidencia | Interés: qué cuesta cada semana | Esfuerzo | Puntaje | Prioridad |
+|---|---|---|---|---|---|---|---|
+| DT-01 | Comisión fija con dos cálculos | La comisión es 18 % para todos e ignora el `comisionPct` de cada contrato. Además, pagos y liquidación la calculan sobre bases distintas. | D-01, D-02 · `src/pedidos/pedidos.service.ts:15`, `src/pagos/pagos.service.ts:18`, `src/reportes/reportes.controller.ts:21` | 3 de 5 contratos se incumplen en cada liquidación: Don Tito y Heladería Polar pagan Bs 3 de más por cada Bs 100 vendidos y Pollos Copacabana Bs 2 de menos. Crece con las ventas. **(5)** | S | 5,0 | Crítica |
+| DT-02 | Red de seguridad y registro de decisiones | No hay lint, CI, regla contra ciclos ni ADR. Las 39 pruebas de contrato pasan con el 18 % fijo. | D-16 · `package.json` (`jest.projects`), carpeta `docs/` | Un error como el INC-16 llega a producción sin que nada lo frene, y cada decisión se vuelve a discutir leyendo código. **(3)** | S | 3,0 | Alta |
+| DT-03 | Ciclo pedidos ↔ pagos | `pedidos.service` importa `PagosService`, y `pagos.service` importa la comisión desde `pedidos.service`. | D-09 · `src/pedidos/pedidos.service.ts:11`, `src/pagos/pagos.service.ts:2`, `src/app.module.ts:2` | Reordenar los imports tumba el sistema (40 min en el INC-16) y nadie puede separar pagos en su propio módulo. **(3)** | S | 3,0 | Alta |
+| DT-04 | Liquidación sin período | El comentario dice «liquidación semanal», pero la ruta suma todos los pedidos entregados de la historia. | D-08 · `src/reportes/reportes.controller.ts:6, 19` | Si Operaciones paga cada semana con este reporte, vuelve a pagar lo que ya pagó. **(3)** | S | 3,0 | Alta |
+| DT-05 | Cancelar sin compensar | Cancelar solo cambia el estado: no reembolsa, no libera al repartidor ni devuelve stock y cupón. Además, la regla usa `EN_CAMINO`, pero el repartidor escribe `EN_RUTA`. | D-04, D-15 · `src/pedidos/pedidos.service.ts:251-266`, `src/repartidor/repartidor.controller.ts:35` | Cada cancelación deja a un cliente sin su dinero y a un repartidor fuera de servicio, y se pueden cancelar pedidos que ya van en camino (INC-13, INC-08). **(5)** | M | 2,5 | Crítica |
+| DT-06 | Cobrar antes de guardar | El cobro ocurre en el paso 11 y el pedido se guarda en el 16. Entre ambos hay llamadas a mapas, POS y push. | 3.2 (R2) · `src/pedidos/pedidos.service.ts:121, 189-191` | Cada falla después del cobro deja a un cliente que pagó sin pedido. Una caída de push de 20 min dejó 37 casos (INC-07). **(5)** | M | 2,5 | Crítica |
+| DT-07 | Asignación sin criterio | Se elige al primero del archivo, con mucha maquinaria alrededor. Si nadie está libre, el pedido se cobra con `repartidorId: null`. | D-03, D-13 · `src/asignacion/estrategias.ts:3-57`, `src/pedidos/pedidos.service.ts:135-143` | 17 minutos extra en el INC-09 (44 frente a 27), y pedidos pagados que nadie lleva cuando todos están ocupados. **(4)** | M | 2,0 | Alta |
+| DT-08 | Persistencia en JSON compartido | Todo se guarda en archivos que se reescriben completos, sin transacciones, y varios módulos leen y escriben `pedidos.json` directamente. | D-05, D-11 · `src/utils/utils.ts:11-19`, `src/pedidos/pedidos.service.ts:134-143` | Dos pedidos simultáneos pueden recibir al mismo repartidor, solo puede haber un servidor y cada pedido nuevo reescribe todo el historial. Empeora cada semana porque el archivo crece. **(5)** | L | 1,7 | Alta |
+| DT-09 | Estructura sin fronteras | `utils.ts` mezcla siete temas y lo importan 10 de 16 archivos; hay un solo módulo y siete controladores comparten el `Map` de sesiones. | D-10, D-12, D-17 · `src/utils/utils.ts:1-57`, `src/app.module.ts:13-24`, `src/auth/auth.controller.ts:6` | Cada cambio toca archivos de los que depende casi todo, y el acoplamiento crece sin que nada lo impida. **(3)** | M | 1,5 | Media |
+| DT-10 | Sesiones en memoria | Las sesiones viven en un `Map` del proceso. | D-06 · `src/auth/auth.controller.ts:6, 18-19` | Cada reinicio desconecta a todos, e impide sumar un segundo servidor para el pico. **(2)** | M | 1,0 | Media |
+| DT-11 | POS repetido en tres lugares | Tres archivos llaman al POS, cada uno con su propia URL y su propio análisis de la respuesta. | D-07 · `src/restaurantes/restaurantes.controller.ts:50-58`, `src/carrito/carrito.controller.ts:56-66`, `src/pedidos/pedidos.service.ts:148-156` | Un cambio de formato del POS rompe tres módulos, y cada consulta de la carta carga al POS del restaurante. **(2)** | M | 1,0 | Media |
+| DT-12 | Código muerto | 5 métodos del notificador que solo lanzan «No implementado», y `pagosDe`, `kmEnLineaRecta` y `capitalizar` sin uso. | D-14 · `src/notificaciones/notificador.ts:4-41`, `src/pagos/pagos.service.ts:27-29`, `src/utils/utils.ts:46-57` | No rompe nada, pero confunde sobre qué funciona de verdad. **(1)** | S | 1,0 | Baja |
+
+**Por qué este orden.**
+
+- **DT-01 va primero** porque es dinero mal pagado cada semana y se corrige en poco tiempo. Al sacar la constante de `pedidos.service`, también se rompe el ciclo de DT-03: un solo cambio paga dos deudas.
+- **Entre los empates de 3,0, DT-02 va antes** porque es la red que protege todos los cambios siguientes. DT-03 va junto con DT-01, y DT-04 después.
+- **DT-05 y DT-06 son críticas aunque su puntaje sea 2,5**, porque afectan el dinero de los clientes. DT-06 se puede empezar sin base de datos, guardando el pedido como `PENDIENTE_PAGO` antes de cobrar, como propone 3.2.
+- **DT-08 tiene un puntaje bajo solo por su tamaño.** No se puede dejar al final: DT-05 y DT-06 solo quedan completas con transacciones (ADR-002). Por eso empieza pronto con los repositorios sobre los JSON actuales, que es el primer paso del ADR-002.
+- **DT-10 y DT-11 esperan** porque solo duelen al escalar o al tocar el POS. **DT-12 casi no cuesta**: `kmEnLineaRecta` vuelve a usarse con el ADR-001 y el resto se borra.
+
+**Tipo de deuda (cuadrante de Fowler, Sesión 4).** No hay registro de la intención original, así que esta ubicación es nuestra lectura del código.
+
+| | Deliberada | Inadvertida |
+|---|---|---|
+| **Imprudente** | DT-07 (el `TODO` dice «Lo vemos después») | DT-01, DT-03, DT-04, DT-05, DT-06, DT-12 |
+| **Prudente** | DT-08, DT-10: razonables para salir rápido, pero sin escribir hasta cuándo servían | DT-09, DT-11: el diseño creció sin que nadie lo planeara |
+
 ### 3.4 Plan de pago
 
 <!-- Responsable: Hugo -->
@@ -258,11 +290,21 @@ C4Component
 
 <!-- Responsable: Antonio -->
 
-Lo que su propuesta empeora, cuesta o deja abierto. Mínimo **tres** riesgos.
-
 | Riesgo o trade-off | Probabilidad / impacto | Cómo se mitiga o cómo se detectaría |
 |---|---|---|
-| | | |
+| **El reembolso del ADR-003 no existe todavía.** La pasarela solo permite cobrar y listar cobros (`simuladores/pasarela.ts:4-6`, `src/pagos/pasarela-qr.client.ts:5-15`). Sin esa operación, los pedidos se quedarían en `REEMBOLSO_PENDIENTE` para siempre: sería el INC-13 con otro nombre. | Alta / alto | Mientras el banco no ofrezca reembolsos, Operaciones devuelve el dinero y registra el comprobante, como excepción temporal. La alarma de más de 1 hora del ADR-003 lo detecta. |
+| **Las pruebas de contrato fijan el error del INC-09.** Tres pruebas esperan que el pedido de Valeria vaya a Marco (`test/contrato/contrato.spec.ts:134-143, 253, 273`). Con el ADR-001 fallan. Si se libera al repartidor al cancelar (ADR-003) sin el ADR-001, falla también la de la línea 288. Esto contradice el «no riesgo» de 3.2. | Alta / medio | Cambiar esas pruebas en un commit aparte que cite el INC-09, sin cambiar la forma de la API. Aplicar el ADR-001 y el ADR-003 juntos. |
+| **La flota no alcanza en el pico.** La propuesta evita la doble asignación, pero no crea repartidores. Si todos están ocupados, hoy el pedido se cobra igual con `repartidorId: null` (`src/pedidos/pedidos.service.ts:136-143`), y ningún ADR dice qué hacer. | Alta / alto | No cobrar si no hay repartidor: el pedido espera en una cola con un tiempo máximo, y el cliente ve la espera antes de pagar. Se mide la edad del pedido más antiguo en espera. |
+| **La pasarela puede tardar sin límite.** El cliente de la pasarela no tiene tiempo máximo de espera (`src/pagos/pasarela-qr.client.ts:6`, R4 de 3.2). Un cobro puede llegar después de que el pedido `PENDIENTE_PAGO` se dio por perdido. | Alta / alto | Poner un tiempo máximo y conciliar con la lista de cobros de la pasarela usando el id del pedido en la glosa. Alerta por cualquier cobro sin pedido activo. |
+| **Los estados nuevos confunden a otros actores.** `PENDIENTE_PAGO` y `REEMBOLSO_PENDIENTE` no están en la lista oficial (`src/pedidos/pedidos.service.ts:16`), y la app de repartidores es de otra empresa. Un restaurante podría cocinar un pedido aún no pagado. | Media / alto | El restaurante y el repartidor no reciben pedidos en esos estados. Se avisa antes a la empresa de la app. |
+| **Reservar antes de cobrar aparta repartidores de clientes que no pagan.** Es el precio de guardar el pedido como `PENDIENTE_PAGO` (3.2). | Media / medio | La reserva vence a los pocos minutos. Si más del 5 % de las reservas vencen, se acorta el plazo. |
+| **La línea recta engaña en La Paz y concentra el trabajo** (ADR-001). Dos puntos cercanos pueden estar separados por una ladera, y quien espera cerca de muchos restaurantes recibe casi todos los pedidos. | Media / medio | El percentil 90 de minutos hasta la recogida, que ya propone el ADR-001. Se compara además cuántas entregas hace cada repartidor por semana. |
+| **La migración a PostgreSQL pierde datos o se atrasa** (ADR-002). Es la pieza más grande, y levantar el proyecto en clase será más pesado. | Media / alto | Migrar por módulo, comparar conteos y montos, ensayar con una copia y mantener los JSON para volver atrás. Lo pagado antes de la migración funciona sin ella. |
+| **Cancelar no avisa a nadie.** Crear un pedido avisa al restaurante y manda la comanda al POS (`src/pedidos/pedidos.service.ts:148-165`). Cancelar no avisa ni retira la comanda, y el ADR-003 no lo menciona. | Media / alto | El ADR-003 debe incluir el aviso al restaurante y al repartidor. Como el POS no permite anular comandas, Operaciones llama al local. |
+| **Un pedido cancelado puede volver a prepararse** (fuera de nuestra lente). `cambiarEstado` no controla de qué estado a qué estado se pasa (`src/pedidos/pedidos.service.ts:231-242`). Con el ADR-003, sería un pedido ya reembolsado que se cocina y se entrega. | Media / alto | `CANCELADO` debe ser un estado final antes de activar los reembolsos. Alerta si un pedido reembolsado cambia de estado. |
+| **Corregir la comisión tiene costo.** Hay que devolver lo cobrado de más a Don Tito y Heladería Polar, y Pollos Copacabana verá subir su descuento. | Alta / medio | Gerencia decide si se cobra lo retroactivo a Copacabana. Se avisa a los restaurantes antes de la primera liquidación corregida. |
+| **El total puede venir del cliente** (fuera de nuestra lente). Si la app antigua manda `total`, el servidor lo acepta (`src/pedidos/pedidos.service.ts:113-118`). Un reembolso calculado sobre ese total sería incorrecto. | Media / alto | Reembolsar como máximo lo que realmente cobró la pasarela. Corregir el cálculo corresponde al reto de seguridad. |
+
 
 ---
 
