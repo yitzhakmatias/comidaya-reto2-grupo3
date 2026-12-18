@@ -25,45 +25,59 @@
 
 <!-- Responsable: Carlos -->
 
-Los problemas de arquitectura que encontraron **en la zona de su reto**. Uno por fila.
-
-- **Evidencia**: el archivo y la línea (o el rango) donde se ve el problema, por ejemplo `src/pedidos/pedidos.service.ts:89-93`. Un problema sin evidencia no cuenta.
-- **Principio / patrón / atributo**: lo que se viola o lo que se afecta (SRP, DRY, MVC, invariante de dominio, acoplamiento, consistencia, confidencialidad, disponibilidad…).
-- **Qué pasa y por qué**: la causa, en dos o tres frases. No basta con decir "está mal": explica el mecanismo.
-- **Cómo lo comprobaron**: qué hicieron para verlo (una petición con curl o Postman, un cambio en un simulador, leer el código, una prueba).
-- **Impacto**: a quién le duele y cómo (cliente, restaurante, repartidor, negocio, equipo).
-
 | ID | Incidente | Evidencia | Principio / patrón / atributo | Qué pasa y por qué | Cómo lo comprobaron | Impacto |
 |---|---|---|---|---|---|---|
-| D-01 | INC-NN o "—" | `src/…:NN` | | | | |
-| D-02 | | | | | | |
+| D-01 | INC-03 | `src/pedidos/pedidos.service.ts:15`, `src/reportes/reportes.controller.ts:3, 21, 28` | Una sola fuente de verdad; decisión implícita | La comisión es la constante fija `COMISION_PLATAFORMA = 0.18`. La liquidación la usa para todos e ignora el `comisionPct` de cada contrato en `restaurantes.json` (Don Tito 15, Pollos Copacabana 20). Ningún archivo lee `comisionPct`. | Pedido de Don Tito entregado y `GET /api/reportes/liquidacion?restauranteId=R-01`: devolvió `comisionPct: 18`, `comision: 10.8` (con 15 % serían 9). Búsqueda de `comisionPct` en `src/`: sin usos. | Restaurantes: mal pagados (Don Tito pierde 3 puntos, Copacabana paga 2 de menos). Negocio: riesgo legal por incumplir contratos. |
+| D-02 | — | `src/pagos/pagos.service.ts:18` vs `src/reportes/reportes.controller.ts:20-21` | DRY; dos definiciones de la misma regla | `pagos.json` guarda `comisionPlataforma = total × 0,18`, y el total incluye envío, servicio y propina. La liquidación calcula `subtotal × 0,18`. Hay dos comisiones para el mismo pedido, y una se queda con el 18 % de la propina. | Mismo pedido de Don Tito: pagos 13,68 (18 % del total con propina), liquidación 10,80 (18 % del subtotal), contrato 9,00. | Negocio: reportes contables que no cuadran. Repartidor: parte de su propina se cuenta como comisión. |
+| D-03 | INC-09 | `src/asignacion/estrategias.ts:8-15` (TODO en la línea 12) | Decisión de negocio sin dueño | La única estrategia es «primero disponible» en el orden del archivo; el TODO lo admite («¿el más cercano? … Lo vemos después»). `kmEnLineaRecta` (`src/utils/utils.ts:46-53`) existe y no se usa. | Pedido a Don Tito: se asignó a Marco (6,05 km, ETA 44 min) con Rosa a 0,13 km. Lectura de `estrategias.ts`. | Cliente: comida fría y más espera. Repartidor: viajes largos. |
+| D-04 | INC-13 | `src/pedidos/pedidos.service.ts:251-266`, `src/pagos/pasarela-qr.client.ts:5-15` | Decisión faltante; consistencia | `cancelar` solo cambia el estado: no reembolsa (el cliente de la pasarela no tiene operación de reembolso), no libera al repartidor (sigue OCUPADO) y no devuelve stock ni cupón. | `POST /api/pedidos/<id>/cancelar` → 201 CANCELADO; el pago sigue APROBADO en `pagos.json`, REP-1 sigue OCUPADO, y las rutas de reembolso de la pasarela dan 404. | Cliente: sin su dinero. Repartidor: bloqueado toda la noche. Negocio: pedidos sin repartidor. |
+| D-05 | — | `src/utils/utils.ts:11-19`, `datos-semilla/*.json` | Decisión de persistencia implícita; consistencia, escalabilidad | La «base de datos» son archivos JSON que se leen y reescriben completos en cada operación, sin transacciones ni bloqueos. Nadie escribió por qué ni hasta cuándo sirve. | Lectura de `leerJson` / `escribirJson` en `utils.ts`. | Negocio: pérdida de datos con carga; no se puede tener más de una instancia. |
+| D-06 | — | `src/auth/auth.controller.ts:6, 18-19` | Decisión de sesiones implícita; escalabilidad | Las sesiones viven en un `Map` en memoria del proceso: eso decide, sin decirlo, que solo hay una instancia y que un reinicio desloguea a todos. | Lectura del código; reiniciar el servidor invalida los tokens. | Todos los usuarios: deslogueo en cada reinicio. Equipo: no se puede escalar. |
+| D-07 | — | `src/restaurantes/restaurantes.controller.ts:50-58`, `src/carrito/carrito.controller.ts:56-66`, `src/pedidos/pedidos.service.ts:148-156` | Integración con el POS implícita; DRY, acoplamiento | Tres lugares llaman directo al POS y cada uno parsea la respuesta a su manera. Nadie decidió si la carta se sincroniza, se cachea o se consulta siempre. La URL por defecto del POS está repetida en los tres. | Lectura del código; búsqueda de la URL del POS: 3 lugares. | Equipo: cada cambio del POS rompe tres módulos. Restaurante: carga extra sobre su POS. |
+| D-08 | INC-03 | `src/reportes/reportes.controller.ts:6, 19` | Regla de negocio sin implementar | El comentario dice «liquidación semanal», pero el filtro toma todos los pedidos ENTREGADO de la historia; la ruta no recibe fechas. | La ruta solo acepta `restauranteId`; la suma incluye pedidos de cualquier fecha. | Restaurante y negocio: montos que crecen sin fin; pagos dobles si se liquida cada semana. |
+| D-09 | INC-16 | `src/app.module.ts:2-11`, `src/pagos/pagos.service.ts:2`, `src/pedidos/pedidos.service.ts:11` | Dependencia cíclica; acoplamiento | `PagosService` importa `COMISION_PLATAFORMA` de `pedidos.service`, y `pedidos.service` importa `PagosService`. Si `PagosService` se carga primero, Nest no puede inyectarlo en `PedidosService`. El comentario «ojo» de la línea 2 esconde el ciclo. | En una copia se ordenaron alfabéticamente los imports de `app.module.ts`: compila, pero `node dist/main.js` falla con `UndefinedDependencyException` («circular import»). | Negocio: 40 min de caída. Equipo: miedo a tocar `app.module.ts`. |
+| D-10 | INC-16 | `src/app.module.ts:13-24` | Sin módulos ni fronteras | Un solo `AppModule` con 7 controladores y 2 providers. No hay módulos por área, así que cualquier pieza importa cualquier otra. | Lectura de `app.module.ts`. | Equipo: los ciclos y el acoplamiento crecen sin que nada lo impida. |
+| D-11 | — | `src/reportes/reportes.controller.ts:19`, `src/calificaciones/calificaciones.controller.ts:25`, `src/repartidor/repartidor.controller.ts:21, 27, 43`, `src/pedidos/pedidos.controller.ts:34` | Integración por base de datos compartida | Reportes, calificaciones y la app de repartidores leen y escriben `pedidos.json` directo, sin pasar por `PedidosService`. El formato del archivo es un contrato que nadie escribió. | Búsqueda de `pedidos.json`: lo leen 4 archivos y lo escriben 2. | Equipo: renombrar un campo rompe módulos lejanos. |
+| D-12 | — | `src/utils/utils.ts:1-57` | SRP; god module | `utils.ts` junta persistencia, IDs, horas, dinero, geografía y texto, y lo importan 10 de los 16 archivos de `src/`. Tiene muchas razones para cambiar. | Conteo de imports de `utils.ts`: 10 de 16. | Equipo: cambios riesgosos y difíciles de probar por partes. |
+| D-13 | INC-09 | `src/asignacion/estrategias.ts:3-57`, `src/pedidos/pedidos.service.ts:135` | KISS; generalidad especulativa | Clase abstracta + registro singleton + fábrica + asignador para un `find` de una línea, y se crea una fábrica nueva en cada pedido. Mucha maquinaria y ninguna decisión. | Lectura del código. | Equipo: costo de lectura; da la impresión de que la asignación «está resuelta». |
+| D-14 | — | `src/notificaciones/notificador.ts:4-41`, `src/pagos/pagos.service.ts:27-29`, `src/utils/utils.ts:46-57` | Código muerto | 5 de los 6 métodos del notificador lanzan «No implementado». `pagosDe`, `kmEnLineaRecta` y `capitalizar` no se usan. | Búsqueda de usos de cada función: ninguno. | Equipo: ruido; confunde sobre qué existe de verdad. |
+| D-15 | INC-13 | `src/pedidos/pedidos.service.ts:16, 260`, `src/repartidor/repartidor.controller.ts:35` | Vocabulario de estados no decidido; invariante de dominio | La lista oficial dice `EN_CAMINO`, pero el repartidor pone `EN_RUTA`, que no está en la lista. La regla de «hasta cuándo se cancela» usa la palabra que nunca ocurre. | Un pedido en `EN_RUTA` se canceló con 201. | Restaurante y repartidor: cancelaciones con el repartidor en camino. |
+| D-16 | — | `docs/` (solo retos, entrega, INSTALL, incidentes), `package.json` (`jest.projects` solo «contrato») | Falta de documentación y de red de seguridad | No hay ningún ADR ni documento de arquitectura, ni pruebas unitarias, ni lint, ni CI, ni una regla que impida ciclos. | Revisión de `docs/` y `package.json`. Las 39 pruebas de contrato pasan con el 18 % fijo (`test/contrato.spec.ts:303-310` solo comprueba que comisión + aPagar ≈ ventas). | Equipo: cada decisión se redescubre leyendo código; la deuda crece en silencio. |
+| D-17 | — | `src/auth/auth.controller.ts:6` (importado por 7 archivos), `src/reportes/reportes.controller.ts:3` | Acoplamiento a detalles; estado global compartido | Siete controladores importan el `Map` `SESIONES` desde otro controlador, y reportes importa `pedidos.service` solo para leer una constante. | Búsqueda de imports de `auth.controller`: 7 archivos. | Equipo: cambios en cascada; no se puede separar auth ni reportes en su propio módulo. |
 
-> *Con calidad gana más que con cantidad: un problema inventado o sin evidencia **resta puntos**.*
-
----
 
 ## 2. Relación incidentes → causas
 
 <!-- Responsable: Carlos -->
 
-Para **cada incidente** que la ficha de tu reto lista como punto de partida, indica qué problema del diagnóstico lo explica. Si un incidente tiene varias causas, nómbralas todas. Si no lograron explicarlo, escriban "no explicado" y qué intentaron.
-
 | Incidente | Lo explica | Cómo se reproduce (pasos o petición) |
 |---|---|---|
-| INC-03 | | |
-| INC-09 | | |
-| INC-13 | | |
-| INC-16 | | |
+| INC-03 | D-01, D-02, D-08 | 1) Reiniciar datos. 2) Valeria pide P-101 + P-104 de Don Tito (R-01) con propina 5 (subtotal 60, total 76). 3) Operaciones lo marca ENTREGADO. 4) `GET /api/reportes/liquidacion?restauranteId=R-01` → `{"ventas":60,"comisionPct":18,"comision":10.8,"aPagar":49.2}`. Con el 15 % del contrato la comisión sería 9. En Pollos Copacabana (20 %) pasa al revés: 5,04 en vez de 5,60. |
+| INC-09 | D-03, D-13 | 1) Reiniciar datos. 2) Distancias en línea recta a Don Tito: Rosa 0,13 km, Pedro (desconectado) 2,16 km, Marco 6,05 km. 3) Valeria hace un pedido a Don Tito → se asigna a Marco, ETA 44 min. 4) Un segundo pedido va a Rosa (ETA 27 min) solo porque Marco ya está ocupado. |
+| INC-13 | D-04, D-15 | 1) Reiniciar datos. 2) Valeria pide (Bs 55,25) y queda APROBADO con REP-1 asignado. 3) `POST /api/pedidos/<id>/cancelar` → 201 CANCELADO. 4) `pagos.json` sigue APROBADO; la pasarela no tiene ruta de reembolso (`/reembolsos`, `/cobros/<id>/reembolso`, `/devoluciones` → 404); REP-1 sigue OCUPADO. 5) Un pedido posterior de Jorge se cobra (Bs 46,75) con `repartidorId: null`. |
+| INC-16 | D-09, D-10 | 1) En una copia del proyecto, ordenar alfabéticamente los imports de `src/app.module.ts` (PagosService queda antes que pedidos). 2) `pnpm build` compila. 3) `node dist/main.js` → `UndefinedDependencyException: Nest can't resolve dependencies of the PedidosService (?)`, precedido de «This may be due to a circular import». El grafo de imports tiene un solo ciclo: `pedidos.service.ts:11` ↔ `pagos.service.ts:2`. |
 
----
 
 ## 3. Propuesta
-
-La propuesta de arquitectura para resolver lo que diagnosticaron. **Las subsecciones (3.1, 3.2…) las define la ficha de tu reto** en `docs/retos/`: cópialas con sus títulos.
 
 ### 3.1 Decisiones implícitas
 
 <!-- Responsable: Carlos -->
+
+![Diagrama](./assets/ComidaYa.png)
+
+| Qué se decidió sin escribirlo | Dónde se ve | Consecuencia hoy |
+|---|---|---|
+| La comisión es 18 % para todos | `src/pedidos/pedidos.service.ts:15` | Contratos de 15 % y 20 % no se respetan (D-01, INC-03) |
+| La comisión se calcula sobre el total con propina (pagos) y sobre el subtotal (liquidación) | `src/pagos/pagos.service.ts:18`, `src/reportes/reportes.controller.ts:21` | Dos cifras de comisión por pedido (D-02) |
+| El repartidor es el primero disponible del archivo | `src/asignacion/estrategias.ts:11-14` | Asignaciones lejanas (D-03, INC-09) |
+| Cancelar no reembolsa ni libera nada | `src/pedidos/pedidos.service.ts:251-266` | Dinero retenido y repartidores bloqueados (D-04, INC-13) |
+| La persistencia son archivos JSON completos | `src/utils/utils.ts:11-19` | Una sola instancia, sin transacciones (D-05) |
+| Las sesiones viven en la memoria del proceso | `src/auth/auth.controller.ts:6` | No se puede escalar; reinicio = deslogueo (D-06) |
+| La carta del POS se consulta en vivo desde tres lugares | `restaurantes.controller.ts:50`, `carrito.controller.ts:56`, `pedidos.service.ts:148` | Formato del POS repartido; carga sobre el POS (D-07) |
+| Los módulos se comunican leyendo `pedidos.json` | `reportes.controller.ts:19`, `repartidor.controller.ts:21` | El archivo es un contrato implícito (D-11) |
+| La liquidación es «de siempre», no semanal | `src/reportes/reportes.controller.ts:19` | Montos acumulados sin período (D-08) |
+| El orden de los imports importa | `src/app.module.ts:2` | Caída de 40 min (D-09, INC-16) |
 
 ### 3.2 ATAM ligero
 
