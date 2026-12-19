@@ -165,18 +165,18 @@
 | **Prudente** | DT-08, DT-10: razonables para salir rápido, pero sin escribir hasta cuándo servían | DT-09, DT-11: el diseño creció sin que nadie lo planeara |
 
 ### 3.4 Plan de pago
-
+ 
 **Las próximas 4 semanas.**
-
+ 
 | Semana | Qué se paga | Cómo sabemos que quedó pagado |
 |---|---|---|
-| 1 | **DT-03:** crear `docs/adr/` con plantilla `0000`, índice y ADR-001, 002 y 003 (sección 4). **DT-01 + DT-02:** crear el módulo `configuracion-comercial` que lee `comisionPct` de cada restaurante y la tarifa de servicio; `pagos` y `reportes` dejan de importar `pedidos`; la comisión se calcula en **un solo lugar** y sobre **una sola base** (el subtotal, como dice el contrato). **DT-08** de paso: el carrito usa la misma tarifa. | El script de métricas muestra **0 ciclos** y Ce de `pagos` baja de 2 a 1. Mover el import de `PagosService` a la primera línea y arrancar: Nest arranca. Prueba nueva: la liquidación de Don Tito cobra 15 %. El contrato sigue pasando. |
-| 2 | **DT-04:** unificar los estados del pedido en un solo tipo (`EN_CAMINO`); implementar la política de ADR-003 (reembolso con la pasarela, liberar repartidor en la misma operación, no cancelar en camino); `entregar` valida el estado. | Pruebas: cancelar en `CONFIRMADO` deja el pago `REEMBOLSADO` (o `REEMBOLSO_PENDIENTE`) y el repartidor `DISPONIBLE`; cancelar en `EN_CAMINO` responde 400; entregar un `CANCELADO` responde 400. |
-| 3 | **DT-05 + DT-09:** estrategia "más cercano en línea recta" según ADR-001, con la función de distancia movida de `utils` a `asignacion`; la reserva del repartidor se hace sin `await` entre leer y marcar; se quitan el registro y la fábrica. | Prueba de concurrencia: 20 pedidos en paralelo con 3 repartidores → nunca dos pedidos al mismo. Prueba: Valeria en Don Tito recibe a Rosa. Se actualiza `contrato.spec.ts:142` con la justificación del ADR-001. |
-| 4 | **Inicio de DT-06 + DT-07:** extraer la persistencia de `utils.ts` a `persistencia/` con un repositorio por entidad (pedidos, pagos, repartidores primero); vaciar `utils.ts` (cada función se muda con quien la usa; se borran `capitalizar` y la copia de `kmEnLineaRecta`). Preparar el esquema MySQL de ADR-002. | Ningún archivo fuera de `persistencia/` importa `fs`. `utils.ts` ya no existe. El contrato sigue pasando. El cambio a MySQL de pedidos, pagos y repartidores queda para las semanas 5 y 6. |
-
+| 1 | **DT-02:** crear `docs/adr/` con plantilla `0000`, índice y ADR-001, 002 y 003 (sección 4), y agregar la regla contra ciclos al build. **DT-01 + DT-03:** crear el módulo `configuracion-comercial` que lee `comisionPct` de cada restaurante y la tarifa de servicio; `pagos` y `reportes` dejan de importar `pedidos`; la comisión se calcula en **un solo lugar** y sobre **una sola base** (el subtotal, como dice el contrato). **DT-04:** la liquidación recibe un período (`desde`, `hasta`) y solo suma los pedidos `ENTREGADO` de esa semana. | El script de métricas muestra **0 ciclos** y Ce de `pagos` baja de 2 a 1. Mover el import de `PagosService` a la primera línea y arrancar: Nest arranca. Prueba nueva: la liquidación de Don Tito cobra 15 %. Prueba nueva: dos liquidaciones de semanas seguidas no repiten ningún pedido. El contrato sigue pasando. |
+| 2 | **DT-05:** unificar los estados del pedido en un solo tipo (`EN_CAMINO`; `EN_RUTA` desaparece); implementar la política de ADR-003: reembolso según el estado, con reintentos a la pasarela; el pedido pasa a `REEMBOLSO_PENDIENTE` y a `CANCELADO` cuando la pasarela confirma; en la misma operación se libera al repartidor y se devuelven stock y cupón; no se cancela en camino; `entregar` valida el estado. **DT-06:** guardar el pedido como `PENDIENTE_PAGO` **antes** de cobrar (3.2, R2); si algo falla después del cobro, se usa la misma compensación de ADR-003 (reembolso con reintentos). | Pruebas: cancelar en `CONFIRMADO` deja el pedido en `REEMBOLSO_PENDIENTE` y, cuando la pasarela confirma, en `CANCELADO`, con el repartidor `DISPONIBLE` y el stock y el cupón devueltos; cancelar en `EN_CAMINO` responde 400; entregar un `CANCELADO` responde 400. Con push caído (`PUSH_FALLA=true`), un pedido nuevo queda guardado y no aparece ningún cobro aprobado sin pedido (métrica en **0**). |
+| 3 | **DT-07:** estrategia "más cercano en línea recta" según ADR-001, con la función de distancia movida de `utils` a `asignacion`; la reserva del repartidor se hace sin `await` entre leer y marcar; se quitan el registro y la fábrica. | Prueba de concurrencia: 20 pedidos en paralelo con 3 repartidores → nunca dos pedidos al mismo. Prueba: Valeria en Don Tito recibe a Rosa. Se actualiza `contrato.spec.ts:142` con la justificación del ADR-001. |
+| 4 | **Inicio de DT-08 + DT-09:** extraer la persistencia de `utils.ts` a `persistencia/` con un repositorio por módulo (`PedidosRepository`, `PagosRepository`, `RepartidoresRepository` primero), todavía sobre los JSON; reportes, calificaciones y repartidores leen pedidos a través de `PedidosService` (D-11); vaciar `utils.ts` (cada función se muda con quien la usa; se borran `capitalizar` y la copia de `kmEnLineaRecta`). Preparar el esquema PostgreSQL de ADR-002. | Ningún archivo fuera de `persistencia/` importa `fs`, y solo `pedidos` lee `pedidos.json`. `utils.ts` ya no existe. El contrato sigue pasando. El cambio a PostgreSQL de pedidos, pagos y repartidores queda para las semanas 5 y 6. |
+ 
 **Cómo evitamos que la deuda vuelva.**
-
+ 
 - **Regla de ciclos en el build.** Una prueba (o `dependency-cruiser` / `madge` en CI) falla si aparece un ciclo entre archivos o módulos. Es la métrica convertida en regla, como en la Sesión 4.
 - **Una sola fuente de verdad, vigilada.** Una prueba de arquitectura falla si aparece un literal de comisión o tarifa (`0.18`, `0.05`) fuera de `configuracion-comercial`, o si algún archivo fuera de `persistencia/` importa `node:fs`.
 - **ADR obligatorio en el pull request.** Si un cambio pasa las cuatro preguntas de la Sesión 3 (¿es caro deshacerlo?, ¿se nota si sale mal?, ¿había más de un camino?, ¿alguien preguntará por qué?), el PR lleva su ADR. Una prueba revisa que cada ADR tenga contexto, opciones, decisión y consecuencias, y que esté en el índice.
@@ -184,7 +184,7 @@
 - **Métricas cada sprint.** Publicar Ca, Ce, I y ciclos por módulo; alerta si un módulo pasa de Ca ≥ 5 con baja cohesión (como `utils`).
 - **El inventario es un backlog.** Se revisa en cada planificación y se reserva una parte fija de la capacidad (por ejemplo, 20 %) para pagar deuda. Cada incidente nuevo se enlaza a una deuda del inventario.
 - **Métricas de negocio que delatan la deuda:** repartidores `OCUPADO` sin pedido activo, cobros aprobados sin pedido, cancelaciones sin reembolso y diferencia entre comisión liquidada y comisión de contrato. Todas deberían ser **0**.
-
+ 
 ---
 
 ## 4. Decisiones (ADR)
@@ -254,29 +254,29 @@
 ---
 
 ## 5. Diagrama C4
-
+ 
 ### 5.1 Contexto (nivel 1)
-
+ 
 ```mermaid
 %%{init: {"c4": {"c4ShapeMargin": 70}}}%%
 C4Context
   title ComidaYa · Contexto
   UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
-
+ 
   Person(cliente, "Cliente", "Pide, paga con QR, cancela y califica")
   Person(restaurante, "Restaurante", "Recibe y prepara pedidos")
   Person(operaciones, "Operaciones", "Supervisa pedidos y liquida a restaurantes")
-
+ 
   System_Ext(push, "Notificaciones push", "Avisos al celular")
   System(comidaya, "ComidaYa", "Plataforma de pedidos a domicilio")
   System_Ext(pasarela, "Pasarela de pago QR", "Cobra; reembolso a negociar con el banco")
-
+ 
   System_Ext(appRep, "App de repartidores", "Desarrollada por otra empresa")
   System_Ext(mapas, "Proveedor de mapas", "Distancia y tiempo por calle")
   System_Ext(pos, "POS legado", "Carta y cocina de los locales grandes")
-
+ 
   Person(repartidor, "Repartidor", "Recoge y entrega pedidos")
-
+ 
   Rel(cliente, comidaya, "Pide, paga, cancela, califica", "HTTPS")
   Rel(restaurante, comidaya, "Gestiona pedidos", "HTTPS")
   Rel(operaciones, comidaya, "Supervisa y liquida", "HTTPS")
@@ -286,11 +286,11 @@ C4Context
   Rel(comidaya, mapas, "Distancia y tiempo", "HTTPS + JSON")
   Rel(comidaya, pos, "Carta y comandas", "HTTP + CSV/texto")
   Rel(repartidor, appRep, "Usa")
-
+ 
   UpdateRelStyle(comidaya, push, $offsetY="-45")
   UpdateRelStyle(comidaya, pasarela, $offsetX="-25", $offsetY="-45")
 ```
-
+ 
 | Elemento | Tipo (persona / sistema / sistema externo) | Relación principal |
 |---|---|---|
 | Cliente | Persona | Pide, paga, cancela y califica en ComidaYa |
@@ -303,88 +303,88 @@ C4Context
 | App de repartidores | Sistema externo | La desarrolla otra empresa; consume la API de ComidaYa |
 | Proveedor de mapas | Sistema externo | Da distancia y tiempo por calle |
 | POS legado | Sistema externo | Carta y comandas de los locales grandes |
-
+ 
 ### 5.2 Contenedores (nivel 2)
-
+ 
 ```mermaid
 %%{init: {"c4": {"c4ShapeMargin": 30}}}%%
 C4Container
   title ComidaYa · Contenedores (propuesta)
   UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
-
+ 
   Person(cliente, "Cliente")
   Person(restaurante, "Restaurante")
   Person(operaciones, "Operaciones")
   System_Ext(appRep, "App de repartidores", "Desarrollada por otra empresa")
-
+ 
   System_Boundary(b, "ComidaYa") {
     Container(web, "Frontend web", "HTML + JavaScript, en el navegador", "Pantallas de cliente, restaurante (nuevas) y Operaciones; los archivos los sirve la API")
     Container(api, "API", "NestJS 11 · TypeScript", "Pedidos, pagos, asignación, cancelación y liquidación")
-    ContainerDb(bd, "Base de datos", "MySQL 8", "Todas las entidades, con transacciones; restaurantes con su comisionPct")
+    ContainerDb(bd, "Base de datos", "PostgreSQL", "Todas las entidades, con transacciones; restaurantes con su comisionPct")
     Container(reintentos, "Proceso de reembolsos", "NestJS, proceso aparte (cron)", "Reintenta reembolsos pendientes")
   }
-
+ 
   Boundary(ext, "Sistemas externos") {
     System_Ext(push, "Notificaciones push")
     System_Ext(mapas, "Proveedor de mapas")
     System_Ext(pos, "POS legado")
     System_Ext(pasarela, "Pasarela de pago QR")
   }
-
+ 
   Rel(cliente, web, "Usa", "HTTPS")
   Rel(restaurante, web, "Usa", "HTTPS")
   Rel(operaciones, web, "Usa", "HTTPS")
   Rel(appRep, api, "Llama", "HTTPS + JSON")
   Rel(web, api, "Llama", "HTTPS + JSON")
   Rel(api, bd, "SQL")
-  Rel(reintentos, bd, "Lee y actualiza pagos pendientes", "SQL")
+  Rel(reintentos, bd, "Lee y actualiza reembolsos pendientes", "SQL")
   Rel(api, push, "Avisos", "HTTPS")
   Rel(api, mapas, "Distancia y tiempo", "HTTPS + JSON")
   Rel(api, pos, "Carta y comandas", "HTTP + CSV/texto")
   Rel(api, pasarela, "Cobra y reembolsa", "HTTPS + JSON")
   Rel(reintentos, pasarela, "Reembolsa", "HTTPS + JSON")
-
+ 
   UpdateRelStyle(web, api, $offsetX="-10", $offsetY="75")
   UpdateRelStyle(reintentos, bd, $offsetX="-10", $offsetY="-75")
   UpdateRelStyle(appRep, api, $offsetX="40")
 ```
-
+ 
 | Contenedor | Tecnología | Responsabilidad | Se comunica con (protocolo) |
 |---|---|---|---|
 | Frontend web | HTML + JavaScript en el navegador (`public/`); los archivos los sirve la misma API | Pantallas de cliente y Operaciones; pantallas de restaurante nuevas (en la v0 no existen) | API (HTTPS + JSON) |
 | API | NestJS 11 + TypeScript | Reglas de pedidos, pagos, asignación, cancelación y liquidación | Base de datos (SQL), Pasarela (HTTPS + JSON), Mapas (HTTPS + JSON), POS (HTTP + CSV/texto), Push (HTTPS) |
-| Proceso de reembolsos | NestJS, proceso aparte con tarea programada (mismo código que la API; dependencia nueva `@nestjs/schedule`) | Reintentar los reembolsos pendientes y marcarlos `REEMBOLSADO` cuando la pasarela confirma (ADR-003) | Base de datos (SQL, lee y actualiza), Pasarela (HTTPS + JSON) |
-| Base de datos | MySQL 8 (reemplaza a los archivos JSON, ADR-002) | Guardar todas las entidades con transacciones; cada restaurante con el `comisionPct` de su contrato | API y Proceso de reembolsos (SQL) |
-
+| Proceso de reembolsos | NestJS, proceso aparte con tarea programada (mismo código que la API; dependencia nueva `@nestjs/schedule`) | Reintentar el reembolso de los pedidos en `REEMBOLSO_PENDIENTE` y pasarlos a `CANCELADO` cuando la pasarela confirma (ADR-003) | Base de datos (SQL, lee y actualiza), Pasarela (HTTPS + JSON) |
+| Base de datos | PostgreSQL (reemplaza a los archivos JSON, ADR-002) | Guardar todas las entidades con transacciones; cada restaurante con el `comisionPct` de su contrato | API y Proceso de reembolsos (SQL) |
+ 
 ### 5.3 Componentes (nivel 3) de la zona del reto
-
-Los módulos de la API y sus dependencias, **sin ciclos**: los módulos de negocio dependen de `configuracion-comercial`, `persistencia` y `comun`, y ninguno de esos tres depende de un módulo de negocio. `comun` no depende de nadie, `configuracion-comercial` solo de `persistencia`, y `persistencia` solo de la base de datos. `pagos` ya no importa `pedidos`, así que desaparece el ciclo de D-01.
-
+ 
+Los módulos de la API y sus dependencias, **sin ciclos**: los módulos de negocio dependen de `configuracion-comercial`, `persistencia` y `comun`, y ninguno de esos tres depende de un módulo de negocio. `comun` no depende de nadie, `configuracion-comercial` solo de `persistencia`, y `persistencia` solo de la base de datos. `pagos` ya no importa `pedidos`, así que desaparece el ciclo de D-09. Los demás módulos leen pedidos a través de `pedidos`, no de la base (ADR-002, D-11).
+ 
 ```mermaid
 %%{init: {"c4": {"c4ShapeMargin": 70}}}%%
 C4Component
   title ComidaYa · Componentes de la API (sin ciclos)
   UpdateLayoutConfig($c4ShapeInRow="3", $c4BoundaryInRow="1")
-
+ 
   Container_Boundary(api, "API (NestJS)") {
     Component(repartidor, "repartidor", "Controlador Nest", "Endpoints de la app de repartidores; recoger y entregar pasan por pedidos")
     Component(integraciones, "integraciones", "Clientes HTTP", "Mapas, POS y push (fuera de la zona del reto)")
     Component(comun, "comun", "Funciones puras", "ids, tiempo y dinero. Lo usan pedidos, pagos y liquidacion")
-
+ 
     Component(asignacion, "asignacion", "Módulo Nest", "Elige, reserva y libera al repartidor más cercano (ADR-001)")
     Component(pedidos, "pedidos", "Módulo Nest", "Crear, cambiar estado y cancelar; política de cancelación (ADR-003)")
-    Component(config, "configuracion-comercial", "Módulo Nest", "Única fuente de comisión por restaurante y de tarifas")
-
-    Component(pagos, "pagos", "Módulo Nest", "Cobrar y reembolsar; estados de pago (ADR-003). No conoce pedidos")
-    Component(persistencia, "persistencia", "Repositorios", "Acceso a MySQL y transacciones (ADR-002)")
     Component(liquidacion, "liquidacion (hoy reportes)", "Módulo Nest", "Liquidación semanal con la comisión del contrato")
+ 
+    Component(pagos, "pagos", "Módulo Nest", "Cobrar y reembolsar con reintentos (ADR-003). No conoce pedidos")
+    Component(persistencia, "persistencia", "Repositorios", "Acceso a PostgreSQL y transacciones (ADR-002)")
+    Component(config, "configuracion-comercial", "Módulo Nest", "Única fuente de comisión por restaurante y de tarifas")
   }
-
+ 
   Boundary(fuera, "Fuera de la API") {
     System_Ext(pasarela, "Pasarela de pago QR")
-    ContainerDb(bd, "Base de datos", "MySQL 8")
+    ContainerDb(bd, "Base de datos", "PostgreSQL")
   }
-
+ 
   Rel(repartidor, pedidos, "Recoger / entregar")
   Rel(pedidos, integraciones, "Ruta, comanda, avisos")
   Rel(pedidos, asignacion, "Reserva / libera")
@@ -395,32 +395,33 @@ C4Component
   Rel(pagos, persistencia, "Guarda pagos")
   Rel(config, persistencia, "Lee contratos")
   Rel(liquidacion, config, "Lee comisión")
-  Rel(liquidacion, persistencia, "Lee pedidos")
+  Rel(liquidacion, pedidos, "Pedidos del período")
   Rel(pagos, pasarela, "Cobra y reembolsa", "HTTPS + JSON")
   Rel(persistencia, bd, "Lee y escribe", "SQL")
-
+ 
   UpdateRelStyle(pedidos, asignacion, $offsetX="-20", $offsetY="-30")
   UpdateRelStyle(pedidos, pagos, $offsetX="-75", $offsetY="15")
   UpdateRelStyle(asignacion, persistencia, $offsetX="45", $offsetY="20")
   UpdateRelStyle(pagos, persistencia, $offsetX="-15", $offsetY="-30")
-  UpdateRelStyle(pedidos, config, $offsetY="-30")
-  UpdateRelStyle(liquidacion, persistencia, $offsetY="-30")
+  UpdateRelStyle(pedidos, config, $offsetX="40", $offsetY="15")
+  UpdateRelStyle(liquidacion, pedidos, $offsetX="-35", $offsetY="-30")
+  UpdateRelStyle(config, persistencia, $offsetX="-15", $offsetY="-30")
 ```
-
+ 
 > Las flechas hacia `comun` no se dibujan para no recargar el diagrama: lo usan `pedidos`, `pagos` y `liquidacion` (ver la tabla).
-
+ 
 | Componente | Responsabilidad | Depende de |
 |---|---|---|
-| `repartidor` | Endpoints de la app de repartidores. `recoger` y `entregar` ya no escriben archivos: piden el cambio de estado a `pedidos`, que valida el estado y usa `EN_CAMINO` (ADR-003, D-08, D-09) | `pedidos` |
-| `pedidos` | Orquestar crear / cambiar estado / cancelar; aplicar la política de cancelación por estado (ADR-003) | `asignacion`, `pagos`, `configuracion-comercial`, `persistencia`, `integraciones`, `comun` |
+| `repartidor` | Endpoints de la app de repartidores. `recoger` y `entregar` ya no escriben archivos: piden el cambio de estado a `pedidos`, que valida el estado y usa `EN_CAMINO` (ADR-003, D-11, D-15) | `pedidos` |
+| `pedidos` | Orquestar crear / cambiar estado / cancelar; aplicar la política de cancelación por estado (ADR-003): `REEMBOLSO_PENDIENTE` → `CANCELADO`, liberar repartidor y devolver stock y cupón. Único módulo que lee y escribe pedidos (ADR-002, D-11) | `asignacion`, `pagos`, `configuracion-comercial`, `persistencia`, `integraciones`, `comun` |
 | `asignacion` | Elegir al disponible más cercano, reservarlo sin `await` en medio y liberarlo al entregar o cancelar (ADR-001, ADR-003) | `persistencia` |
-| `pagos` | Cobrar, reembolsar y llevar el estado del pago (`REEMBOLSO_PENDIENTE`, `REEMBOLSADO`). **Ya no importa `pedidos`** (se rompe el ciclo de D-01). El proceso de reembolsos usa este mismo módulo | `persistencia`, `comun`, Pasarela |
-| `liquidacion` (hoy `reportes`) | Calcular ventas, comisión del contrato y monto a pagar; incluye la comida de los pedidos cancelados en preparación (ADR-003) | `configuracion-comercial`, `persistencia`, `comun` |
+| `pagos` | Cobrar y reembolsar con reintentos (ADR-003). **Ya no importa `pedidos`** (se rompe el ciclo de D-09). El proceso de reembolsos usa este mismo módulo | `persistencia`, `comun`, Pasarela |
+| `liquidacion` (hoy `reportes`) | Calcular ventas, comisión del contrato y monto a pagar de los pedidos `ENTREGADO` de un período (DT-04). Lee los pedidos a través de `pedidos` (ADR-002) | `pedidos`, `configuracion-comercial`, `comun` |
 | `configuracion-comercial` | Única fuente de verdad de comisión (`comisionPct`) y tarifas (servicio, envío por km) | `persistencia` |
 | `persistencia` | Repositorios por entidad y transacciones (reemplaza `leerJson` / `escribirJson`) | Base de datos |
 | `comun` | `nuevoId`, `ahoraIso`, `redondear`, `formatoBs`, `aMinutos`, cada uno junto a quien lo usa o en un módulo pequeño por tema | — |
 | `integraciones` | Clientes HTTP de mapas, POS y push (fuera de la zona del reto; se muestran para que se vea de dónde salen) | Mapas, POS, Push |
-
+ 
 ---
 
 ## 6. Riesgos y trade-offs
