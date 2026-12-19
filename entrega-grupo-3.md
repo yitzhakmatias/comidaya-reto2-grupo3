@@ -120,13 +120,14 @@
 - **R2 · Cobro sin pedido** (sensibilidad 3): el cobro ocurre antes de guardar el pedido y no hay compensación.
 - **R3 · Una sola instancia**: las sesiones viven en un `Map` del proceso (`src/auth/auth.controller.ts:6`, D-06) y la persistencia es un archivo local (D-05); no se puede escalar horizontalmente para absorber el pico.
 - **R4 · Terceros sin límite de tiempo**: la latencia de la pasarela, mapas y el POS se suma a cada pedido sin timeout.
+- **R5 · La red de pruebas fija un error**: las 39 pruebas de contrato cubren el flujo feliz, pero tres esperan que el pedido de Valeria vaya a Marco (`test/contrato/contrato.spec.ts:134-143, 253, 273`), es decir, fijan el comportamiento del INC-09. Con el ADR-001 esas pruebas fallan, así que no sirven como red neutral para la propuesta hasta actualizarlas (ver sección 6).
 
 **No riesgos** (decisiones que soportan bien el escenario):
 
 - El cálculo del total en el servidor es determinista, siempre que se ignore el total que manda el cliente.
-- Las 39 pruebas de contrato cubren el flujo feliz y sirven de red para los cambios de la propuesta.
+- Las pruebas de contrato que no tocan la asignación (pedido, pago, liquidación) sirven de red para los cambios de la propuesta: comprueban la forma de la API, no el criterio que cambia.
 
-**Cómo responde la propuesta.** ADR-002 da transacciones para R1 y R2; ADR-001 fija un criterio de asignación simple que no agrega llamadas pagas; ADR-003 resuelve el dinero y los repartidores retenidos al cancelar. R1, R2 y R4 tocan zonas de otros retos, así que se dejan también en la sección 6 (Riesgos).
+**Cómo responde la propuesta.** ADR-002 da transacciones para R1 y R2; ADR-001 fija un criterio de asignación simple que no agrega llamadas pagas; ADR-003 resuelve el dinero y los repartidores retenidos al cancelar. Para R5, las tres pruebas se actualizan en un commit aparte que cita el INC-09, junto con el ADR-001. R1, R2 y R4 tocan zonas de otros retos, así que se dejan también en la sección 6 (Riesgos).
 
 ### 3.3 Inventario de deuda técnica priorizado
 
