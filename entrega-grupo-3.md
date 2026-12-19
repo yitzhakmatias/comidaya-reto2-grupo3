@@ -244,12 +244,12 @@
 3. **Opción C · Reembolso según el estado.** 100 % en CONFIRMADO; en EN_PREPARACION o LISTO, se descuenta la comida ya preparada; desde EN_CAMINO no se cancela. Justo con ambas partes; más reglas.
 4. **Opción D · Saga con compensaciones.** Reembolsar, liberar repartidor y devolver stock y cupón como pasos con reintento. Robusto; requiere estados intermedios y reintentos.
 
-**Decisión.** Usamos la opción C como regla de negocio, ejecutada con las compensaciones de la opción D: al cancelar, el pedido pasa a `REEMBOLSO_PENDIENTE`, se libera al repartidor, se devuelven stock y cupón, y se pide el reembolso a la pasarela con reintentos; cuando la pasarela confirma, pasa a `CANCELADO`. Se fija el vocabulario: `EN_CAMINO` es el único estado del repartidor en ruta, y `EN_RUTA` desaparece. No usamos el reembolso manual por soporte.
+**Decisión.** Usamos la opción C como regla de negocio, ejecutada con las compensaciones de la opción D: al cancelar, el pedido pasa a `REEMBOLSO_PENDIENTE`, se libera al repartidor, se devuelven stock y cupón, y se pide el reembolso a la pasarela con reintentos; cuando la pasarela confirma, pasa a `CANCELADO`. Se fija el vocabulario: `EN_CAMINO` es el único estado del repartidor en ruta, y `EN_RUTA` desaparece. Al cancelar se avisa al restaurante y al repartidor asignado, igual que al crear el pedido (`src/pedidos/pedidos.service.ts:148-165`): el restaurante deja de preparar y el repartidor deja de ir a recoger. Como el POS no permite anular comandas, en los locales con POS Operaciones llama al local. `CANCELADO` es un estado final: hoy `cambiarEstado` no controla de qué estado a qué estado se pasa (`src/pedidos/pedidos.service.ts:231-242`), así que se agrega una tabla de transiciones permitidas y cualquier cambio desde `CANCELADO` (o desde `REEMBOLSO_PENDIENTE` hacia un estado de preparación o entrega) responde error. No usamos el reembolso manual por soporte.
 
 **Consecuencias.**
-- **Gana:** ni dinero retenido a clientes ni repartidores perdidos; la regla de cancelación se aplica de verdad.
-- **Paga:** hay que agregar una operación de reembolso a la pasarela (hoy no existe), un estado nuevo y la lógica de reintentos; la regla por estado debe acordarse con los restaurantes.
-- **Riesgos:** reembolsos que fallan y quedan colgados. Se detecta con una alarma de pedidos en `REEMBOLSO_PENDIENTE` por más de 1 hora y con una conciliación diaria entre pagos APROBADO y pedidos CANCELADO.
+- **Gana:** ni dinero retenido a clientes ni repartidores perdidos; la regla de cancelación se aplica de verdad; el restaurante no cocina un pedido cancelado y un pedido ya reembolsado no puede volver a prepararse ni entregarse.
+- **Paga:** hay que agregar una operación de reembolso a la pasarela (hoy no existe), un estado nuevo y la lógica de reintentos; la regla por estado debe acordarse con los restaurantes; hay que mantener la tabla de transiciones y avisar a la empresa de la app de repartidores del nuevo aviso de cancelación.
+- **Riesgos:** reembolsos que fallan y quedan colgados. Se detecta con una alarma de pedidos en `REEMBOLSO_PENDIENTE` por más de 1 hora y con una conciliación diaria entre pagos APROBADO y pedidos CANCELADO. Avisos que no llegan: se registra cada aviso de cancelación y se alerta si el restaurante o el repartidor no lo recibió. Alerta si un pedido reembolsado cambia de estado.
 
 ---
 
