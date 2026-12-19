@@ -8,7 +8,7 @@
 |---|---|
 | Grupo | 3 |
 | Reto | 2 · Decisiones y deuda técnica |
-| Fecha de entrega | AAAA-MM-DD |
+| Fecha de entrega | 2026-12-20 |
 
 **Integrantes y autoría.** Quién escribió cada sección (puede ser más de una persona por sección).
 
