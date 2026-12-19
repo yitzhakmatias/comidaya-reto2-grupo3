@@ -165,7 +165,7 @@
 | **Prudente** | DT-08, DT-10: razonables para salir rápido, pero sin escribir hasta cuándo servían | DT-09, DT-11: el diseño creció sin que nadie lo planeara |
 
 ### 3.4 Plan de pago
- 
+<!-- Responsable: Hugo -->
 **Las próximas 4 semanas.**
  
 | Semana | Qué se paga | Cómo sabemos que quedó pagado |
@@ -254,7 +254,7 @@
 ---
 
 ## 5. Diagrama C4
- 
+<!-- Responsable: Hugo -->
 ### 5.1 Contexto (nivel 1)
  
 ```mermaid
