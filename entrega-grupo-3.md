@@ -166,7 +166,24 @@
 
 ### 3.4 Plan de pago
 
-<!-- Responsable: Hugo -->
+**Las próximas 4 semanas.**
+
+| Semana | Qué se paga | Cómo sabemos que quedó pagado |
+|---|---|---|
+| 1 | **DT-03:** crear `docs/adr/` con plantilla `0000`, índice y ADR-001, 002 y 003 (sección 4). **DT-01 + DT-02:** crear el módulo `configuracion-comercial` que lee `comisionPct` de cada restaurante y la tarifa de servicio; `pagos` y `reportes` dejan de importar `pedidos`; la comisión se calcula en **un solo lugar** y sobre **una sola base** (el subtotal, como dice el contrato). **DT-08** de paso: el carrito usa la misma tarifa. | El script de métricas muestra **0 ciclos** y Ce de `pagos` baja de 2 a 1. Mover el import de `PagosService` a la primera línea y arrancar: Nest arranca. Prueba nueva: la liquidación de Don Tito cobra 15 %. El contrato sigue pasando. |
+| 2 | **DT-04:** unificar los estados del pedido en un solo tipo (`EN_CAMINO`); implementar la política de ADR-003 (reembolso con la pasarela, liberar repartidor en la misma operación, no cancelar en camino); `entregar` valida el estado. | Pruebas: cancelar en `CONFIRMADO` deja el pago `REEMBOLSADO` (o `REEMBOLSO_PENDIENTE`) y el repartidor `DISPONIBLE`; cancelar en `EN_CAMINO` responde 400; entregar un `CANCELADO` responde 400. |
+| 3 | **DT-05 + DT-09:** estrategia "más cercano en línea recta" según ADR-001, con la función de distancia movida de `utils` a `asignacion`; la reserva del repartidor se hace sin `await` entre leer y marcar; se quitan el registro y la fábrica. | Prueba de concurrencia: 20 pedidos en paralelo con 3 repartidores → nunca dos pedidos al mismo. Prueba: Valeria en Don Tito recibe a Rosa. Se actualiza `contrato.spec.ts:142` con la justificación del ADR-001. |
+| 4 | **Inicio de DT-06 + DT-07:** extraer la persistencia de `utils.ts` a `persistencia/` con un repositorio por entidad (pedidos, pagos, repartidores primero); vaciar `utils.ts` (cada función se muda con quien la usa; se borran `capitalizar` y la copia de `kmEnLineaRecta`). Preparar el esquema MySQL de ADR-002. | Ningún archivo fuera de `persistencia/` importa `fs`. `utils.ts` ya no existe. El contrato sigue pasando. El cambio a MySQL de pedidos, pagos y repartidores queda para las semanas 5 y 6. |
+
+**Cómo evitamos que la deuda vuelva.**
+
+- **Regla de ciclos en el build.** Una prueba (o `dependency-cruiser` / `madge` en CI) falla si aparece un ciclo entre archivos o módulos. Es la métrica convertida en regla, como en la Sesión 4.
+- **Una sola fuente de verdad, vigilada.** Una prueba de arquitectura falla si aparece un literal de comisión o tarifa (`0.18`, `0.05`) fuera de `configuracion-comercial`, o si algún archivo fuera de `persistencia/` importa `node:fs`.
+- **ADR obligatorio en el pull request.** Si un cambio pasa las cuatro preguntas de la Sesión 3 (¿es caro deshacerlo?, ¿se nota si sale mal?, ¿había más de un camino?, ¿alguien preguntará por qué?), el PR lleva su ADR. Una prueba revisa que cada ADR tenga contexto, opciones, decisión y consecuencias, y que esté en el índice.
+- **Prohibido el "ojo" sin ADR.** En la revisión, un comentario tipo "no mover esto" o un `TODO` de decisión se convierte en un ADR o en una entrada del inventario.
+- **Métricas cada sprint.** Publicar Ca, Ce, I y ciclos por módulo; alerta si un módulo pasa de Ca ≥ 5 con baja cohesión (como `utils`).
+- **El inventario es un backlog.** Se revisa en cada planificación y se reserva una parte fija de la capacidad (por ejemplo, 20 %) para pagar deuda. Cada incidente nuevo se enlaza a una deuda del inventario.
+- **Métricas de negocio que delatan la deuda:** repartidores `OCUPADO` sin pedido activo, cobros aprobados sin pedido, cancelaciones sin reembolso y diferencia entre comisión liquidada y comisión de contrato. Todas deberían ser **0**.
 
 ---
 
@@ -235,8 +252,6 @@
 - **Riesgos:** reembolsos que fallan y quedan colgados. Se detecta con una alarma de pedidos en `REEMBOLSO_PENDIENTE` por más de 1 hora y con una conciliación diaria entre pagos APROBADO y pedidos CANCELADO.
 
 ---
-
-## 5. Diagrama C4
 
 ## 5. Diagrama C4
 
