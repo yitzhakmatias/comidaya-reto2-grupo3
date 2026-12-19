@@ -450,4 +450,56 @@ C4Component
 
 <!-- Responsable: Todos -->
 
-Guías de sesión, libros, artículos o herramientas que usaron. Si usaron IA, digan **para qué** y **qué verificaron ustedes**.
+Formato APA 7. En «Dónde se usa» va la sección del documento que se apoya en cada fuente.
+
+**Material del curso y del proyecto**
+
+| # | Referencia | Dónde se usa |
+|---|---|---|
+| F-01 | Universidad Católica Boliviana. (2026). *Arquitectura de Software (Módulo 7): guías de sesión y diapositivas* [Material de curso]. | Todo el documento; Sesión 3 (cuándo escribir un ADR) en 3.4; Sesión 4 (cuadrante de deuda, métricas de acoplamiento) en 3.3 y 3.4 |
+| F-02 | Universidad Católica Boliviana. (2026). *ComidaYa v0: código fuente, incidentes y plantilla de entrega del proyecto final* [Software y documentación del curso]. | Toda la evidencia `archivo:línea` de 1, 2, 3 y 6; incidentes INC-03, INC-09, INC-13 e INC-16 |
+
+**Evaluación de arquitectura y atributos de calidad**
+
+| # | Referencia | Dónde se usa |
+|---|---|---|
+| F-03 | Kazman, R., Klein, M., & Clements, P. (2000). *ATAM: Method for architecture evaluation* (Technical Report CMU/SEI-2000-TR-004). Software Engineering Institute, Carnegie Mellon University. https://www.sei.cmu.edu/library/atam-method-for-architecture-evaluation | 3.2: escenario, árbol de utilidad, puntos de sensibilidad y de compromiso, riesgos y no riesgos |
+| F-04 | Bass, L., Clements, P., & Kazman, R. (2021). *Software architecture in practice* (4th ed.). Addison-Wesley. | 3.2 (escenarios de atributos de calidad) y atributos de calidad de cada ADR |
+| F-05 | International Organization for Standardization & International Electrotechnical Commission. (2023). *Systems and software engineering — Systems and software Quality Requirements and Evaluation (SQuaRE) — Product quality model* (ISO/IEC 25010:2023). https://www.iso.org/standard/78176.html | Vocabulario de atributos de calidad en 1, 3.2 y 4 |
+| F-06 | Richards, M., & Ford, N. (2020). *Fundamentals of software architecture: An engineering approach*. O'Reilly Media. | Análisis de trade-offs en 3.2, 4 y 6 |
+
+**Decisiones de arquitectura (ADR)**
+
+| # | Referencia | Dónde se usa |
+|---|---|---|
+| F-07 | Nygard, M. (2011, 15 de noviembre). *Documenting architecture decisions*. Cognitect. https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions | Formato de ADR-001 a ADR-003 (contexto, opciones, decisión, consecuencias) y registro `docs/adr/` en 3.4 |
+
+**Deuda técnica**
+
+| # | Referencia | Dónde se usa |
+|---|---|---|
+| F-08 | Cunningham, W. (1992). The WyCash portfolio management system. En *Addendum to the Proceedings on Object-Oriented Programming Systems, Languages, and Applications (OOPSLA '92)* (pp. 29–30). ACM. https://doi.org/10.1145/157709.157715 | Concepto de deuda técnica e interés en 3.3 |
+| F-09 | Fowler, M. (2009, 14 de octubre). *Technical debt quadrant*. martinfowler.com. https://martinfowler.com/bliki/TechnicalDebtQuadrant.html | Cuadrante deliberada / inadvertida, prudente / imprudente en 3.3 |
+| F-10 | Kruchten, P., Nord, R. L., & Ozkaya, I. (2019). *Managing technical debt: Reducing friction in software development*. Addison-Wesley. | Inventario priorizado por interés y esfuerzo (3.3) y plan de pago (3.4) |
+
+**Diseño, modularidad y datos**
+
+| # | Referencia | Dónde se usa |
+|---|---|---|
+| F-11 | Martin, R. C. (2017). *Clean architecture: A craftsman's guide to software structure and design*. Prentice Hall. | Principio de dependencias acíclicas y métricas Ca, Ce e I (D-09, D-10, D-12, D-17; 3.4; 5.3 sin ciclos) |
+| F-12 | Hunt, A., & Thomas, D. (1999). *The pragmatic programmer: From journeyman to master*. Addison-Wesley. | Principio DRY (D-02, D-07) |
+| F-13 | Fowler, M. (2002). *Patterns of enterprise application architecture*. Addison-Wesley. | Patrón Repository (ADR-002, módulo `persistencia` en 5.3, semana 4 de 3.4) |
+| F-14 | Kleppmann, M. (2017). *Designing data-intensive applications: The big ideas behind reliable, scalable, and maintainable systems*. O'Reilly Media. | Transacciones y concurrencia en 3.2 (R1, R2) y ADR-002 |
+| F-15 | Garcia-Molina, H., & Salem, K. (1987). Sagas. En *Proceedings of the 1987 ACM SIGMOD International Conference on Management of Data* (pp. 249–259). ACM. https://doi.org/10.1145/38713.38742 | Saga con compensaciones en ADR-003 (opción D) y 3.4 |
+
+**Documentación técnica y herramientas**
+
+| # | Referencia | Dónde se usa |
+|---|---|---|
+| F-16 | Brown, S. (s. f.). *The C4 model for visualising software architecture*. Recuperado el 18 de diciembre de 2026, de https://c4model.com/ | Sección 5 (niveles de contexto, contenedores y componentes) |
+| F-17 | Mermaid. (s. f.). *C4 diagrams*. Recuperado el 18 de diciembre de 2026, de https://mermaid.js.org/syntax/c4.html | Sintaxis de los diagramas de la sección 5 |
+| F-18 | NestJS. (s. f.). *Circular dependency*. Recuperado el 18 de diciembre de 2026, de https://docs.nestjs.com/fundamentals/circular-dependency | D-09 e INC-16 (error de dependencia circular al arrancar) |
+| F-19 | NestJS. (s. f.). *Task scheduling*. Recuperado el 18 de diciembre de 2026, de https://docs.nestjs.com/techniques/task-scheduling | Proceso de reembolsos con `@nestjs/schedule` en 5.2 |
+| F-20 | The PostgreSQL Global Development Group. (s. f.). *Explicit locking*. En *PostgreSQL documentation*. Recuperado el 18 de diciembre de 2026, de https://www.postgresql.org/docs/current/explicit-locking.html | Bloqueo por fila (`SELECT … FOR UPDATE`) en ADR-002 |
+| F-21 | Verweij, S. (s. f.). *dependency-cruiser* [Software]. GitHub. Recuperado el 18 de diciembre de 2026, de https://github.com/sverweij/dependency-cruiser | Regla de ciclos en el build (3.4) |
+| F-22 | pahen. (s. f.). *madge* [Software]. GitHub. Recuperado el 18 de diciembre de 2026, de https://github.com/pahen/madge | Regla de ciclos en el build (3.4) |
