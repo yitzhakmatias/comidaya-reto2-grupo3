@@ -507,6 +507,6 @@ Formato APA 7. En «Dónde se usa» va la sección del documento que se apoya en
 | F-21 | Verweij, S. (s. f.). *dependency-cruiser* [Software]. GitHub. Recuperado el 18 de diciembre de 2026, de https://github.com/sverweij/dependency-cruiser | Regla de ciclos en el build (3.4) |
 | F-22 | pahen. (s. f.). *madge* [Software]. GitHub. Recuperado el 18 de diciembre de 2026, de https://github.com/pahen/madge | Regla de ciclos en el build (3.4) |
 
-**Uso de IA.** El grupo usó herramientas de IA generativa como apoyo para ordenar el análisis, redactar borradores y buscar referencias. Cada integrante revisó y corrigió su sección y responde por su contenido; abajo, cada uno indica qué verificó.
+**Uso de IA.** Cada integrante revisó su sección y responde por su contenido. Abajo, cada uno declara para qué usó herramientas de IA y qué verificó por su cuenta.
 
 - **Yitzhak (3.2, 4 y 7):** usó IA para redactar borradores del ATAM y de los ADR y para buscar las referencias de la sección 7. Verificó contra `comidaya-v0` las evidencias `archivo:línea` que citan 3.2 y 4, y que cada referencia de la sección 7 existe (autor, año y DOI o URL).
