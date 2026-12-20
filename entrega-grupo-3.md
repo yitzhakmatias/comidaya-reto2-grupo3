@@ -513,3 +513,4 @@ Formato APA 7. En «Dónde se usa» va la sección del documento que se apoya en
 
 - **Yitzhak (3.2, 4 y 7):** usó IA para redactar borradores del ATAM y de los ADR y para buscar las referencias de la sección 7. Verificó contra `comidaya-v0` las evidencias `archivo:línea` que citan 3.2 y 4, y que cada referencia de la sección 7 existe (autor, año y DOI o URL).
 - **Hugo (3.4 y 5)** usó IA para analizar el código y sus tecnologías, para buscar las referencias correspondientes a la sección 5 y para realizar los diagramas para que estéticamente se vean bien.
+- **Antonio (3.3, 6 y revisión):** usó IA para analizar el código, probar los incidentes en copias del proyecto y redactar borradores de 3.3 y 6. Verificó las evidencias `archivo:línea` de todo el documento contra `comidaya-v0` y la coherencia entre las secciones 3, 4, 5 y 6.
